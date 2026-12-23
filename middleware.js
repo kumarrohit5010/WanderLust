@@ -55,11 +55,24 @@ module.exports.validateReview=((req,res,next)=>{
 });
 
 module.exports.isReviewAuthor = async (req, res, next) => {
-    let {id,reviewId}=req.params;
-  let review = await Review.findById(reviewId);
-  if (!review.author._id.equals(res.locals.currentUser._id)) {
-    req.flash("error", "You Are not the author of this review: ");
+  const { id, reviewId } = req.params;
+  const review = await Review.findById(reviewId).select("author");
+
+  if (!review) {
+    req.flash("error", "This review no longer exists.");
     return res.redirect(`/listings/${id}`);
   }
+
+  const listingHasReview = await Listing.exists({ _id: id, reviews: reviewId });
+  if (!listingHasReview) {
+    req.flash("error", "This review does not belong to this listing.");
+    return res.redirect(`/listings/${id}`);
+  }
+
+  if (!review.author || String(review.author) !== String(req.user._id)) {
+    req.flash("error", "You can only delete reviews that you wrote.");
+    return res.redirect(`/listings/${id}`);
+  }
+
   next();
 };

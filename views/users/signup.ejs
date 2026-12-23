@@ -1,90 +1,67 @@
 <% layout("/layouts/boilerplate.ejs") %>
 
 <body>
-    <div class="row mt-3">
-  <div class="col-12 col-sm-10 col-md-6 col-lg-4 mx-auto">
-  <div class="auth-card">
-  <h4 class="mb-3">Sign Up</h4>
-    <form action="/signup" method="post" novalidate class="needs-validation">
-      <div class="mb-3">
-        <label for="username" class="form-label">Username:</label>
-        <input
-          type="text"
-          name="username"
-          id="username"
-          placeholder="Choose a username (optional)"
-          class="form-control"
-          autocomplete="username"
-        />
-        <div class="form-text">If you leave this blank, your email address will be used as the username.</div>
-      </div>
+  <div class="signup-shell">
+    <div class="auth-card signup-card">
+      <header class="signup-heading">
+        <span class="signup-kicker"><i class="fa-solid fa-compass"></i> YOUR NEXT ADVENTURE STARTS HERE</span>
+        <h1>Create your account</h1>
+        <p>Join WanderLust to save places, share your stays, and plan your next trip.</p>
+      </header>
 
-      <div class="mb-3">
-        <label for="firstName" class="form-label">First Name:</label>
-        <input
-          type="text"
-          name="firstName"
-          id="firstName"
-          placeholder="Enter First Name: "
-          class="form-control"
-          required
-        />
-      </div>
+      <form action="/signup" method="post" novalidate class="needs-validation">
+        <div class="signup-form-grid">
+          <div class="signup-field">
+            <label for="firstName" class="form-label">First name</label>
+            <input type="text" name="firstName" id="firstName" placeholder="e.g. Alex" class="form-control" value="<%= formData.firstName %>" autocomplete="given-name" required />
+          </div>
 
-      <div class="mb-3">
-        <label for="lastName" class="form-label">Last Name:</label>
-        <input
-          type="text"
-          name="lastName"
-          id="lastName"
-          placeholder="Enter Last Name: "
-          class="form-control"
-          required
-        />
-      </div>
+          <div class="signup-field">
+            <label for="lastName" class="form-label">Last name</label>
+            <input type="text" name="lastName" id="lastName" placeholder="e.g. Morgan" class="form-control" value="<%= formData.lastName %>" autocomplete="family-name" required />
+          </div>
 
-      <div class="mb-3">
-        <label for="age" class="form-label">Age:</label>
-        <input
-          type="number"
-          name="age"
-          id="age"
-          placeholder="Enter Age"
-          class="form-control"
-          min="1"
-          max="120"
-          required
-        />
-      </div>
+          <div class="signup-field">
+            <label for="age" class="form-label">Age</label>
+            <input type="number" name="age" id="age" placeholder="Your age" class="form-control" value="<%= formData.age %>" min="1" max="120" required />
+          </div>
 
-      <div class="mb-3">
-        <label for="gender" class="form-label">Gender:</label>
-        <select name="gender" id="gender" class="form-select" required>
-          <option value="" selected disabled>Choose Gender</option>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-          <option value="Other">Other</option>
-          <option value="Prefer not to say">Prefer not to say</option>
-        </select>
-      </div>
+          <div class="signup-field">
+            <label for="gender" class="form-label">Gender</label>
+            <select name="gender" id="gender" class="form-select" required>
+              <option value="" disabled <%= formData.gender ? "" : "selected" %>>Choose an option</option>
+              <option value="Male" <%= formData.gender === "Male" ? "selected" : "" %>>Male</option>
+              <option value="Female" <%= formData.gender === "Female" ? "selected" : "" %>>Female</option>
+              <option value="Other" <%= formData.gender === "Other" ? "selected" : "" %>>Other</option>
+              <option value="Prefer not to say" <%= formData.gender === "Prefer not to say" ? "selected" : "" %>>Prefer not to say</option>
+            </select>
+          </div>
 
-      <div class="mb-3">
-        <label for="email" class="form-label">Email:</label>
-        <input
-          type="email"
-          name="email"
-          id="email"
-          placeholder="Enter Email Address: "
-          class="form-control"
-          autocomplete="email"
-          required
-        />
-        <div class="invalid-feedback">Please enter a valid email address.</div>
-      </div>
+          <div class="signup-field signup-field-wide">
+            <label for="email" class="form-label">Email address</label>
+            <input type="email" name="email" id="email" placeholder="you@example.com" class="form-control" value="<%= formData.email %>" autocomplete="email" required />
+            <div class="invalid-feedback">Please enter a valid email address.</div>
+          </div>
 
-      <button class="btn btn-success mt-3 w-100" type="submit">Next</button>
-    </form>
+          <div class="signup-field signup-field-wide">
+            <label for="username" class="form-label">Username <span class="signup-optional">Optional</span></label>
+            <input type="text" name="username" id="username" placeholder="Choose a username" class="form-control" value="<%= formData.username %>" autocomplete="username" />
+            <div class="form-text">Leave this blank to use your email address.</div>
+          </div>
+
+          <div class="signup-field signup-field-wide">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" name="password" id="password" placeholder="Create a strong password" class="form-control" minlength="8" autocomplete="new-password" required />
+            <div class="form-text">At least 8 characters, including uppercase, lowercase, a number, and a symbol.</div>
+            <div class="invalid-feedback">Please enter a strong password.</div>
+          </div>
+        </div>
+
+        <button class="btn signup-submit w-100" type="submit">
+          Create account <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <p class="signup-footnote"><i class="fa-solid fa-lock"></i> Your details are kept secure.</p>
+      </form>
     </div>
   </div>
-</div>
 </body>

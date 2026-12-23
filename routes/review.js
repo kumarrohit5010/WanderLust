@@ -8,7 +8,7 @@ const reviewController=require("../controllers/review.js");
 router.post("/",isLoggedIn,validateReview,asyncWrap(reviewController.createReview));
 
 //REVIEW DELETE ROUTE
-router.delete("/:reviewId",isReviewAuthor,asyncWrap(reviewController.deleteReview));
+router.delete("/:reviewId",isLoggedIn,isReviewAuthor,asyncWrap(reviewController.deleteReview));
 
 module.exports=router;
 

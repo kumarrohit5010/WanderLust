@@ -1,4 +1,8 @@
 const User = require("../models/user.js");
+const Listing = require("../models/listing.js");
+const Review = require("../models/review.js");
+const mongoose = require("mongoose");
+const { cloudinary } = require("../cloudinary.js");
 const axios = require("axios");
 
 const OTP_TTL_MS = 60 * 1000;
@@ -67,11 +71,11 @@ async function sendOtpEmail(email, otp) {
         email: senderEmail,
       },
       to: [{ email }],
-      subject: "WanderLust email verification code",
+      subject: "WanderLust password reset code",
       htmlContent: `
         <div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827">
-          <h2 style="margin:0 0 12px">Verify your email</h2>
-          <p style="margin:0 0 16px">Enter this OTP to complete your WanderLust signup:</p>
+          <h2 style="margin:0 0 12px">Reset your password</h2>
+          <p style="margin:0 0 16px">Enter this OTP to reset your WanderLust password:</p>
           <div style="display:inline-block;padding:14px 18px;border:1px solid #e5e7eb;border-radius:12px;background:#f9fafb;font-size:30px;font-weight:700;letter-spacing:6px">${otp}</div>
           <p style="margin:16px 0 0">This code expires in 1 minute.</p>
         </div>
@@ -93,214 +97,90 @@ async function sendOtpEmail(email, otp) {
 
 //GET SIGNUP
   module.exports.getSignUp=(req, res) => {
-  res.render("../views/users/signup.ejs");
+  res.render("../views/users/signup.ejs", { formData: {} });
 };
 
+function renderSignUpError(res, message, formData) {
+  return res.status(400).render("../views/users/signup.ejs", {
+    error: [message],
+    formData,
+  });
+}
 
 //POST SIGNUP
-module.exports.postSignUp=async (req, res) => {
+module.exports.postSignUp=async (req, res, next) => {
     try {
-      let { username, firstName, lastName, age, gender, email } = req.body;
-      const trimmedUsername = String(username || "").trim();
-      const trimmedFirstName = String(firstName || "").trim();
-      const trimmedLastName = String(lastName || "").trim();
-      const trimmedEmail = String(email || "").trim().toLowerCase();
-      const parsedAge = Number.parseInt(String(age || ""), 10);
-      const trimmedGender = String(gender || "").trim();
-      const finalUsername = trimmedUsername || trimmedEmail;
+      const formData = {
+        username: String(req.body.username || "").trim(),
+        firstName: String(req.body.firstName || "").trim(),
+        lastName: String(req.body.lastName || "").trim(),
+        age: String(req.body.age || "").trim(),
+        gender: String(req.body.gender || "").trim(),
+        email: String(req.body.email || "").trim(),
+      };
+      const trimmedEmail = formData.email.toLowerCase();
+      const parsedAge = Number.parseInt(formData.age, 10);
+      const finalUsername = formData.username || trimmedEmail;
+      const trimmedPassword = String(req.body.password || "").trim();
 
-      if (!trimmedFirstName || !trimmedLastName) {
-        req.flash("error", "Please enter your first and last name.");
-        return res.redirect("/signup");
+      if (!formData.firstName || !formData.lastName) {
+        return renderSignUpError(res, "Please enter your first and last name.", formData);
       }
 
       if (!Number.isInteger(parsedAge) || parsedAge <= 0) {
-        req.flash("error", "Please enter a valid age.");
-        return res.redirect("/signup");
+        return renderSignUpError(res, "Please enter a valid age.", formData);
       }
 
-      if (!ALLOWED_GENDERS.has(trimmedGender)) {
-        req.flash("error", "Please select a valid gender.");
-        return res.redirect("/signup");
+      if (!ALLOWED_GENDERS.has(formData.gender)) {
+        return renderSignUpError(res, "Please select a valid gender.", formData);
       }
 
       if (!EMAIL_PATTERN.test(trimmedEmail)) {
-        req.flash("error", "Please enter a valid email address.");
-        return res.redirect("/signup");
+        return renderSignUpError(res, "Please enter a valid email address.", formData);
+      }
+
+      const strongPasswordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+      if (!strongPasswordPattern.test(trimmedPassword)) {
+        return renderSignUpError(res, "Password must be at least 8 characters and include uppercase, lowercase, number, and special character.", formData);
       }
 
       const existingUsername = await User.findOne({ username: finalUsername });
       if (existingUsername) {
-        req.flash("error", "That username is already taken.");
-        return res.redirect("/signup");
+        return renderSignUpError(res, "That username is already taken.", formData);
       }
 
       const existingEmail = await User.findOne({ email: trimmedEmail });
       if (existingEmail) {
-        req.flash("error", "An account already exists with that email address.");
-        return res.redirect("/signup");
+        return renderSignUpError(res, "An account already exists with that email address.", formData);
       }
 
-      const senderEmail = parseSenderEmail(process.env.BREVO_SENDER_EMAIL || process.env.FROM_EMAIL || process.env.EMAIL_USER);
-      if (!process.env.BREVO_API_KEY || !senderEmail) {
-        req.flash("error", "Brevo OTP is not configured yet. Missing BREVO_API_KEY or BREVO_SENDER_EMAIL.");
-        return res.redirect("/signup");
-      }
-
-      const otp = generateOtp();
-      req.session.pendingSignup = {
+      const newUser = new User({
         username: finalUsername,
-        firstName: trimmedFirstName,
-        lastName: trimmedLastName,
-        age: parsedAge,
-        gender: trimmedGender,
         email: trimmedEmail,
-        otp,
-        expiresAt: Date.now() + OTP_TTL_MS,
-        otpSentAt: Date.now(),
+        firstName: formData.firstName,
+        lastName: formData.lastName,
+        age: parsedAge,
+        gender: formData.gender,
+      });
+
+      const registeredUser = await User.register(newUser, trimmedPassword);
+      req.logIn(registeredUser, (err) => {
+        if (err) {
+          return next(err);
+        }
+        req.flash("success", "User registered successfully.");
+        res.redirect("/listings");
+      });
+    } catch (err) {
+      const formData = {
+        username: String(req.body.username || "").trim(),
+        firstName: String(req.body.firstName || "").trim(),
+        lastName: String(req.body.lastName || "").trim(),
+        age: String(req.body.age || "").trim(),
+        gender: String(req.body.gender || "").trim(),
+        email: String(req.body.email || "").trim(),
       };
-
-      await sendOtpEmail(trimmedEmail, otp);
-      await saveSession(req.session);
-      req.flash("success", "OTP sent to your email address. Verify it to finish signup.");
-      res.redirect("/signup/verify");
-    } catch (e) {
-      delete req.session.pendingSignup;
-      req.flash("error", e.message);
-      res.redirect("/signup");
-    }
-  };
-
-module.exports.getVerifyOtp=(req,res)=>{
-  if(!req.session.pendingSignup){
-    req.flash("error", "Please sign up again to receive a new OTP.");
-    return res.redirect("/signup");
-  }
-  const resendCooldown = Math.max(0, Math.ceil((req.session.pendingSignup.otpSentAt + OTP_RESEND_MS - Date.now()) / 1000));
-  res.render("../views/users/verify-otp.ejs", {
-    email: req.session.pendingSignup.email,
-    resendCooldown,
-  });
-};
-
-module.exports.postVerifyOtp=async (req,res,next)=>{
-  try{
-    const pendingSignup = req.session.pendingSignup;
-    const enteredOtp = String(req.body.otp || "").trim();
-
-    if(!pendingSignup){
-      req.flash("error", "Verification session expired. Please sign up again.");
-      return res.redirect("/signup");
-    }
-
-    if(Date.now() > pendingSignup.expiresAt){
-      req.flash("error", "OTP expired. Please resend a new code.");
-      return res.redirect("/signup/verify");
-    }
-
-    if(enteredOtp !== pendingSignup.otp){
-      req.flash("error", "Invalid OTP. Please try again.");
-      return res.redirect("/signup/verify");
-    }
-
-    req.session.verifiedSignup = {
-      username: pendingSignup.username,
-      firstName: pendingSignup.firstName,
-      lastName: pendingSignup.lastName,
-      age: pendingSignup.age,
-      gender: pendingSignup.gender,
-      email: pendingSignup.email,
-      verifiedAt: Date.now(),
-    };
-    delete req.session.pendingSignup;
-    await saveSession(req.session);
-    res.redirect("/signup/password");
-  } catch(err){
-    delete req.session.pendingSignup;
-    req.flash("error", err.message);
-    res.redirect("/signup");
-  }
-};
-
-module.exports.getPasswordPage=(req,res)=>{
-  if(!req.session.verifiedSignup){
-    req.flash("error", "Please verify your email first.");
-    return res.redirect("/signup");
-  }
-  res.render("../views/users/set-password.ejs", { user: req.session.verifiedSignup });
-};
-
-module.exports.postPasswordPage=async (req,res,next)=>{
-  try{
-    const verifiedSignup = req.session.verifiedSignup;
-    const password = String(req.body.password || "").trim();
-
-    if(!verifiedSignup){
-      req.flash("error", "Please verify your email first.");
-      return res.redirect("/signup");
-    }
-
-    const strongPasswordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
-    if(!strongPasswordPattern.test(password)){
-      req.flash("error", "Password must be at least 8 characters and include uppercase, lowercase, number, and special character.");
-      return res.redirect("/signup/password");
-    }
-
-    const username = String(req.body.username || verifiedSignup.username || verifiedSignup.email).trim();
-    if (!username) {
-      req.flash("error", "Username is missing. Please start signup again.");
-      return res.redirect("/signup");
-    }
-    const newUser = new User({
-      username,
-      email: verifiedSignup.email,
-      firstName: verifiedSignup.firstName,
-      lastName: verifiedSignup.lastName,
-      age: verifiedSignup.age,
-      gender: verifiedSignup.gender,
-    });
-
-    const registeredUser = await User.register(newUser, password);
-    delete req.session.verifiedSignup;
-
-    req.logIn(registeredUser, (err) => {
-      if(err){
-        return next(err);
-      }
-      req.flash("success", "User registered successfully.");
-      res.redirect("/listings");
-    });
-  } catch(err){
-    delete req.session.verifiedSignup;
-    req.flash("error", err.message);
-    res.redirect("/signup");
-  }
-};
-
-module.exports.resendOtp=async (req,res)=>{
-  try{
-    const pendingSignup = req.session.pendingSignup;
-    if(!pendingSignup){
-      req.flash("error", "Please sign up again to receive a new OTP.");
-      return res.redirect("/signup");
-    }
-
-    if (Date.now() - pendingSignup.otpSentAt < OTP_RESEND_MS) {
-      const waitSeconds = getWaitSeconds(OTP_RESEND_MS, pendingSignup.otpSentAt);
-      req.flash("error", `Please wait ${waitSeconds}s before resending the OTP.`);
-      return res.redirect("/signup/verify");
-    }
-
-    const otp = generateOtp();
-    pendingSignup.otp = otp;
-    pendingSignup.expiresAt = Date.now() + OTP_TTL_MS;
-    pendingSignup.otpSentAt = Date.now();
-    await sendOtpEmail(pendingSignup.email, otp);
-    req.flash("success", "A new OTP has been sent to your email address.");
-    res.redirect("/signup/verify");
-  } catch(err){
-    req.flash("error", err.message);
-    res.redirect("/signup/verify");
+      renderSignUpError(res, err.message, formData);
   }
 };
 
@@ -477,6 +357,132 @@ module.exports.resendPasswordResetOtp = async (req, res) => {
 
     res.render("../views/users/profile.ejs", { user: req.user });
   };
+
+function getCloudinaryPublicId(image) {
+  const storedPublicId = image.filename || image.filname;
+  if (storedPublicId) {
+    return String(storedPublicId).replace(/\.[^/.]+$/, "");
+  }
+
+  if (!image.url) {
+    return null;
+  }
+
+  const imageUrl = new URL(image.url);
+  if (!imageUrl.hostname.endsWith(".cloudinary.com")) {
+    throw new Error("A listing image is not stored on Cloudinary.");
+  }
+
+  const pathParts = imageUrl.pathname.split("/").filter(Boolean);
+  const uploadIndex = pathParts.findIndex((part, index) => part === "upload" && pathParts[index - 1] === "image");
+  if (uploadIndex === -1) {
+    throw new Error("Could not identify a listing image on Cloudinary.");
+  }
+
+  let publicIdParts = pathParts.slice(uploadIndex + 1);
+  if (/^v\d+$/.test(publicIdParts[0] || "")) {
+    publicIdParts = publicIdParts.slice(1);
+  }
+  if (publicIdParts.length === 0) {
+    throw new Error("Could not identify a listing image on Cloudinary.");
+  }
+
+  const lastPart = publicIdParts.length - 1;
+  publicIdParts[lastPart] = publicIdParts[lastPart].replace(/\.[^.]+$/, "");
+  return publicIdParts.join("/");
+}
+
+module.exports.deleteProfile = async (req, res, next) => {
+  if (req.body.confirmDelete !== "yes") {
+    req.flash("error", "Confirm the deletion checkbox before deleting your account.");
+    return res.redirect("/profile");
+  }
+
+  const userId = req.user._id;
+  try {
+    const ownedListings = await Listing.find({ owner: userId }).select("image").lean();
+    const publicIds = [...new Set(
+      ownedListings
+        .map((listing) => getCloudinaryPublicId(listing.image || {}))
+        .filter(Boolean)
+    )];
+    const imageResults = await Promise.allSettled(
+      publicIds.map((publicId) => cloudinary.uploader.destroy(publicId, {
+        resource_type: "image",
+        invalidate: true,
+      }))
+    );
+    const failedImageResult = imageResults.find((result) =>
+      result.status === "rejected" ||
+      !["ok", "not found"].includes(result.value?.result)
+    );
+
+    if (failedImageResult) {
+      const error = failedImageResult.status === "rejected"
+        ? failedImageResult.reason
+        : new Error("Cloudinary did not confirm deletion of a listing image.");
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      req.flash("error", `Account deletion stopped because listing images could not be fully removed: ${errorMessage}`);
+      return res.redirect("/profile");
+    }
+  } catch (err) {
+    req.flash("error", `Account deletion stopped because listing images could not be removed: ${err.message}`);
+    return res.redirect("/profile");
+  }
+
+  let session;
+  try {
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      const ownedListings = await Listing.find({ owner: userId })
+        .select("reviews")
+        .session(session)
+        .lean();
+      const listingReviewIds = ownedListings.flatMap((listing) => listing.reviews || []);
+      const authoredReviews = await Review.find({ author: userId })
+        .select("_id")
+        .session(session)
+        .lean();
+      const authoredReviewIds = authoredReviews.map((review) => review._id);
+
+      if (authoredReviewIds.length > 0) {
+        await Listing.updateMany(
+          { reviews: { $in: authoredReviewIds } },
+          { $pull: { reviews: { $in: authoredReviewIds } } },
+          { session }
+        );
+      }
+
+      await Review.deleteMany({
+        $or: [
+          { author: userId },
+          { _id: { $in: listingReviewIds } },
+        ],
+      }, { session });
+      await Listing.deleteMany({ owner: userId }, { session });
+
+      const deletedUser = await User.findByIdAndDelete(userId, { session });
+      if (!deletedUser) {
+        throw new Error("The account could not be found.");
+      }
+    });
+  } catch (err) {
+    req.flash("error", `Account deletion failed after listing image cleanup; your account records were not committed. Please retry. Details: ${err.message}`);
+    return res.redirect("/profile");
+  } finally {
+    if (session) {
+      await session.endSession();
+    }
+  }
+
+  req.flash("success", "Your account, listings, reviews, and listing images have been permanently deleted.");
+  req.logOut((err) => {
+    if (err) {
+      return next(err);
+    }
+    res.redirect("/login");
+  });
+};
 
 // POST LOGIN
 module.exports.postLogIn=async(req, res) => {

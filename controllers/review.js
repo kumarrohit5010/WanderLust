@@ -16,9 +16,27 @@ module.exports.createReview=async(req,res)=>{
 
 //DELETE REVIEW
 module.exports.deleteReview=async(req,res)=>{
-    let {id,reviewId}=req.params;
-    await Listing.findByIdAndUpdate(id,{$pull:{reviews:reviewId}});
-    await Review.findByIdAndDelete(reviewId);
+    const {id,reviewId}=req.params;
+    const listing = await Listing.findOneAndUpdate(
+        { _id: id, reviews: reviewId },
+        { $pull: { reviews: reviewId } }
+    );
+
+    if (!listing) {
+        req.flash("error", "This review was already removed or does not belong to this listing.");
+        return res.redirect(`/listings/${id}`);
+    }
+
+    const deletedReview = await Review.findOneAndDelete({
+        _id: reviewId,
+        author: req.user._id,
+    });
+
+    if (!deletedReview) {
+        req.flash("error", "This review was already removed.");
+        return res.redirect(`/listings/${id}`);
+    }
+
     req.flash("success","Review Deleted!");
     res.redirect(`/listings/${id}`);
 };

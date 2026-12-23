@@ -44,7 +44,7 @@ module.exports.filterByCategory = async (req, res) => {
 
   if (!category) return res.redirect("/listings");
 
-  const allListings = await Listing.find({ category }); // FIXED typo
+  const allListings = await Listing.find({ catogery: category });
   renderIndex(res, allListings, "", category);
 };
 

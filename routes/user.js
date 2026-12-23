@@ -13,16 +13,6 @@ router.route("/signup")
 // POST SIGNUP
 .post(asyncWrap(userController.postSignUp));
 
-router.route("/signup/verify")
-.get(userController.getVerifyOtp)
-.post(asyncWrap(userController.postVerifyOtp));
-
-router.route("/signup/password")
-.get(userController.getPasswordPage)
-.post(asyncWrap(userController.postPasswordPage));
-
-router.post("/signup/resend-otp", asyncWrap(userController.resendOtp));
-
 router.route("/forgot-password")
 .get(userController.getForgotPasswordPage)
 .post(asyncWrap(userController.postForgotPassword));
@@ -48,5 +38,6 @@ router.route("/login")
 router.get("/logout",userController.getLogOut)
 
 router.get("/profile", isLoggedIn, userController.getProfilePage);
+router.post("/profile/delete", isLoggedIn, asyncWrap(userController.deleteProfile));
 
 module.exports = router;

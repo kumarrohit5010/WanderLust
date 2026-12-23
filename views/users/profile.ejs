@@ -17,7 +17,6 @@
           </div>
 
           <div class="profile-quick-actions">
-            <a href="/forgot-password" class="btn btn-outline-dark btn-sm">Change Password</a>
             <a href="/listings" class="btn btn-success btn-sm">Browse Listings</a>
           </div>
         </div>
@@ -83,9 +82,59 @@
               <i class="fa-solid fa-circle-info"></i>
               <p class="mb-0">Your account currently uses the email address above for login and password recovery.</p>
             </div>
+
+            <section class="profile-delete-section">
+              <span class="profile-delete-eyebrow"><i class="fa-solid fa-triangle-exclamation"></i> DANGER ZONE</span>
+              <h5>Delete account</h5>
+              <p>This permanently deletes your account, listings, reviews, and listing images. This cannot be undone.</p>
+              <form id="delete-account-form" action="/profile/delete" method="post">
+                <button class="btn btn-danger w-100 profile-delete-open" type="button" id="openDeleteAccountDialog">
+                  Delete my account permanently
+                </button>
+              </form>
+            </section>
           </div>
         </div>
       </div>
     </div>
   </div>
+
+  <dialog class="profile-delete-dialog" id="deleteAccountDialog" aria-labelledby="deleteAccountDialogTitle" aria-describedby="deleteAccountDialogDescription">
+    <div class="profile-delete-dialog-content">
+      <header class="profile-delete-dialog-header">
+        <span class="profile-delete-dialog-icon"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        <h2 id="deleteAccountDialogTitle">Permanently delete your account?</h2>
+        <button class="profile-delete-dialog-close" type="button" id="closeDeleteAccountDialog" aria-label="Close dialog">&times;</button>
+      </header>
+      <div class="profile-delete-dialog-body">
+        <p id="deleteAccountDialogDescription">This will permanently remove your account, owned listings, reviews, and listing images. You will be signed out, and this action cannot be undone.</p>
+        <label class="profile-delete-confirm">
+          <input type="checkbox" name="confirmDelete" value="yes" form="delete-account-form" required />
+          <span>I understand and want to permanently delete my account and content.</span>
+        </label>
+      </div>
+      <footer class="profile-delete-dialog-actions">
+        <button class="btn btn-outline-secondary" type="button" id="cancelDeleteAccount">Cancel</button>
+        <button class="btn btn-danger" type="submit" form="delete-account-form">Delete permanently</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      const dialog = document.getElementById("deleteAccountDialog");
+      const openButton = document.getElementById("openDeleteAccountDialog");
+      const closeButton = document.getElementById("closeDeleteAccountDialog");
+      const cancelButton = document.getElementById("cancelDeleteAccount");
+
+      if (!dialog || !openButton || !closeButton || !cancelButton) return;
+
+      openButton.addEventListener("click", () => dialog.showModal());
+      closeButton.addEventListener("click", () => dialog.close());
+      cancelButton.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+    })();
+  </script>
 </body>
